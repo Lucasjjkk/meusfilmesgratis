@@ -1,478 +1,96 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#090b12">
-<title>NightScreen — Movie Lounge</title>
-
-<style>
-:root {
-  color-scheme: dark;
-  --bg: #090b12;
-  --panel: #141824;
-  --muted: #a8afc0;
-  --accent: #8b5cf6;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  background: var(--bg);
-  color: #f7f7fb;
-  font: 16px/1.5 system-ui, sans-serif;
-}
-
-/* NAVBAR */
-
-header {
-  height: 75px;
-  padding: 0 5%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: #090b12ee;
-  position: relative;
-  z-index: 5;
-  border-bottom: 1px solid #ffffff15;
-}
-
-.brand {
-  font-size: 1.5rem;
-  font-weight: 900;
-  letter-spacing: 1px;
-}
-
-.brand span {
-  color: #a78bfa;
-}
-
-nav {
-  display: flex;
-  gap: 25px;
-}
-
-nav a {
-  color: #d5d7e2;
-  text-decoration: none;
-}
-
-nav a:hover {
-  color: #a78bfa;
-}
-
-/* HERO */
-
-.hero {
-  min-height: 490px;
-  display: flex;
-  align-items: center;
-  padding: 60px 7%;
-  position: relative;
-  background:
-    linear-gradient(90deg, #090b12 5%, #090b12cc 45%, transparent 100%),
-    linear-gradient(0deg, #090b12, transparent 60%),
-    url("images/clayface.jpg") center 25% / cover no-repeat;
-}
-
-.hero-content {
-  max-width: 550px;
-  position: relative;
-  z-index: 2;
-}
-
-.eyebrow {
-  color: #b9a4ff;
-  text-transform: uppercase;
-  letter-spacing: 4px;
-  font-size: 13px;
-  font-weight: bold;
-}
-
-.hero h1 {
-  font-size: clamp(42px, 6vw, 72px);
-  line-height: 1;
-  margin: 15px 0;
-}
-
-.hero p {
-  color: #c4c6d2;
-  max-width: 480px;
-}
-
-.buttons {
-  display: flex;
-  gap: 12px;
-  margin-top: 25px;
-}
-
-.btn {
-  padding: 12px 24px;
-  border: none;
-  border-radius: 8px;
-  font-size: 15px;
-  font-weight: bold;
-  cursor: pointer;
-}
-
-.btn-primary {
-  background: var(--accent);
-  color: white;
-}
-
-.btn-primary:hover {
-  background: #a78bfa;
-}
-
-.btn-secondary {
-  background: #ffffff20;
-  color: white;
-}
-
-/* MOVIE SECTIONS */
-
-main {
-  padding: 10px 5% 60px;
-}
-
-.movie-section {
-  margin-top: 35px;
-}
-
-.movie-section h2 {
-  font-size: 22px;
-  margin-bottom: 18px;
-}
-
-.movie-row {
-  display: flex;
-  gap: 20px;
-  overflow-x: auto;
-  padding: 5px 3px 20px;
-  scrollbar-width: thin;
-  scrollbar-color: #8b5cf6 #141824;
-}
-
-.movie-card {
-  min-width: 190px;
-  max-width: 190px;
-  cursor: pointer;
-  transition: transform .25s;
-}
-
-.movie-card:hover {
-  transform: scale(1.05);
-}
-
-.movie-card img {
-  width: 100%;
-  aspect-ratio: 2 / 3;
-  object-fit: cover;
-  border-radius: 12px;
-  display: block;
-  background: var(--panel);
-}
-
-.movie-card h3 {
-  font-size: 16px;
-  margin: 10px 0 2px;
-}
-
-.movie-card p {
-  font-size: 13px;
-  color: var(--muted);
-  margin: 0;
-}
-
-.watch-btn {
-  margin-top: 10px;
-  width: 100%;
-  background: #8b5cf6;
-  color: white;
-  padding: 9px;
-  border: 0;
-  border-radius: 7px;
-  cursor: pointer;
-  font-weight: bold;
-}
-
-.watch-btn:hover {
-  background: #a78bfa;
-}
-
-/* VIDEO PLAYER */
-
-#watch {
-  display: none;
-  margin-top: 45px;
-}
-
-.player-card {
-  background: var(--panel);
-  border: 1px solid #ffffff17;
-  border-radius: 15px;
-  overflow: hidden;
-}
-
-.player-head {
-  padding: 18px 22px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.player-head h2 {
-  margin: 0;
-  font-size: 18px;
-}
-
-.tag {
-  color: #d7caff;
-  background: #8b5cf626;
-  border: 1px solid #a78bfa55;
-  border-radius: 99px;
-  padding: 5px 10px;
-  font-size: 12px;
-}
-
-.movie-player {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  background: #05060a;
-}
-
-.movie-player iframe {
-  width: 100%;
-  height: 100%;
-  border: 0;
-}
-
-.player-info {
-  padding: 20px;
-  color: var(--muted);
-}
-
-footer {
-  border-top: 1px solid #ffffff15;
-  padding: 25px;
-  text-align: center;
-  color: #858da1;
-  font-size: 13px;
-}
-
-/* MOBILE */
-
-@media(max-width: 600px) {
-  header {
-    padding: 0 18px;
-  }
-
-  .brand {
-    font-size: 19px;
-  }
-
-  nav {
-    gap: 13px;
-  }
-
-  nav a {
-    font-size: 13px;
-  }
-
-  .hero {
-    min-height: 420px;
-    padding: 35px 22px;
-    background-position: 60% center;
-  }
-
-  .hero h1 {
-    font-size: 43px;
-  }
-
-  main {
-    padding: 10px 18px 40px;
-  }
-
-  .movie-card {
-    min-width: 145px;
-    max-width: 145px;
-  }
-
-  .movie-section h2 {
-    font-size: 19px;
-  }
-}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b12">
+  <title>NightScreen — Movie Lounge</title>
+  <style>
+    :root { color-scheme: dark; --bg:#090b12; --panel:#141824; --muted:#a8afc0; --accent:#8b5cf6; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:radial-gradient(ellipse at 50% -20%,#29204b 0%,var(--bg) 55%); color:#f7f7fb; font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; min-height:100vh; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:22px clamp(18px,5vw,72px); border-bottom:1px solid #ffffff15; }
+    .brand { font-weight:850; letter-spacing:.04em; font-size:1.25rem; }.brand span { color:#a78bfa; }
+    nav a { color:#d5d7e2; text-decoration:none; margin-left:22px; font-size:.94rem; }
+    main { width:min(1100px,92vw); margin:54px auto 80px; }
+    .eyebrow { color:#b9a4ff; text-transform:uppercase; letter-spacing:.16em; font-size:.76rem; font-weight:750; }
+    h1 { font-size:clamp(2rem,5vw,3.7rem); line-height:1.08; margin:10px 0 12px; }
+    .intro { color:var(--muted); max-width:650px; margin:0 0 30px; }
+    .player-card { background:var(--panel); border:1px solid #ffffff17; border-radius:20px; overflow:hidden; box-shadow:0 24px 80px #0008; }
+    .player-head { padding:18px 22px; display:flex; justify-content:space-between; align-items:center; gap:12px; }
+    .player-head h2 { font-size:1.05rem; margin:0; }
+    .tag { color:#d7caff; background:#8b5cf626; border:1px solid #a78bfa55; border-radius:99px; padding:5px 10px; font-size:.75rem; white-space:nowrap; }
+    .frame-wrap { position:relative; width:100%; aspect-ratio:16/9; background:#05060a; }
+    iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+    .details { padding:22px; display:grid; grid-template-columns:1fr auto; gap:18px; align-items:center; }
+    .details p { color:var(--muted); margin:6px 0 0; }
+    .notice { margin-top:22px; padding:16px 18px; border-radius:12px; background:#ffffff08; border:1px solid #ffffff14; color:var(--muted); font-size:.9rem; }
+    footer { border-top:1px solid #ffffff15; padding:24px; text-align:center; color:#858da1; font-size:.85rem; }
+    @media(max-width:600px) { header { align-items:flex-start; flex-direction:column; } nav a { margin:0 16px 0 0; } main { margin-top:36px; } .details { grid-template-columns:1fr; } }
+  </style>
 </head>
-
 <body>
+  <header>
+    <div class="brand">NIGHT<span>SCREEN</span></div>
+    <nav aria-label="Main navigation"><a href="#watch">Watch</a><a href="#about">About</a></nav>
+  </header>
+  <main>
+    <div class="eyebrow">Your movie lounge</div>
+    <h1>Press play.<br>Settle in.</h1>
+    <p class="intro">A simple place to watch films through authorized streaming embeds. Choose a title from your provider and enjoy the show.</p>
 
-<!-- NAVBAR -->
+    <section class="player-card" id="watch" aria-label="Movie player">
+      <div class="player-head">
+        <h2>Featured player</h2>
+        <span class="tag">EMBEDDED VIDEO</span>
+      </div>
+      <div class="frame-wrap">
+        <iframe
+          src="https://cinesrc.st/embed/movie/1400940-clayface"
+          title="clayface"
+          width="600"
+          height="400"
+          loading="lazy"
+          allowfullscreen
+          referrerpolicy="strict-origin-when-cross-origin">
+        </iframe>
+      </div>      
 
-<header>
-  <div class="brand">NIGHT<span>SCREEN</span></div>
+      <!-- SECOND MOVIE -->
+      <div class="frame-wrap">
+        <iframe
+          src="https://cinesrc.st/embed/movie/687163-project-hail-mary"
+          title="hail mary"
+          loading="lazy"
+          allowfullscreen>
+        </iframe>
+      </div>
 
-  <nav>
-    <a href="#">Home</a>
-    <a href="#movies">Movies</a>
-    <a href="#watch">Watch</a>
-  </nav>
-</header>
+      <!-- THIRD MOVIE -->
+      <div class="frame-wrap">
+        <iframe
+          src="YOUR_THIRD_MOVIE_URL"
+          title="Third movie"
+          loading="lazy"
+          allowfullscreen>
+        </iframe>
+      </div>
 
-<!-- FEATURED MOVIE -->
+    
+      <div class="details">
+        <div>
+          <strong>Now showing</strong>
+          <p>Replace the example embed address with a streaming player URL you have permission to use.</p>
+        </div>
+        <span class="tag">16:9 PLAYER</span>
+      </div>
+    </section>
 
-<section class="hero">
-
-  <div class="hero-content">
-
-    <div class="eyebrow">NightScreen Original Collection</div>
-
-    <h1>CLAYFACE</h1>
-
-    <p>
-      Enter a dark cinematic world.
-      Discover the featured movie on NightScreen
-      and enjoy the experience.
-    </p>
-
-    <div class="buttons">
-      <button class="btn btn-primary"
-        onclick="playMovie('clayface')">
-        ▶ Play
-      </button>
-
-      <button class="btn btn-secondary"
-        onclick="document.getElementById('movies').scrollIntoView({behavior:'smooth'})">
-        More Info
-      </button>
-    </div>
-
-  </div>
-</section>
-
-<main>
-
-<!-- MOVIE GALLERY -->
-
-<section class="movie-section" id="movies">
-
-  <h2>Popular on NightScreen</h2>
-
-  <div class="movie-row">
-
-    <!-- CLAYFACE -->
-
-    <article class="movie-card"
-      onclick="playMovie('clayface')">
-
-      <img
-        src="images/clayface.jpg"
-        alt="Clayface movie poster">
-
-      <h3>Clayface</h3>
-      <p>Horror · Thriller</p>
-
-      <button class="watch-btn">▶ Watch</button>
-
-    </article>
-
-    <!-- PROJECT HAIL MARY -->
-
-    <article class="movie-card"
-      onclick="playMovie('hailmary')">
-
-      <img
-        src="images/project-hail-mary.jpg"
-        alt="Project Hail Mary movie poster">
-
-      <h3>Project Hail Mary</h3>
-      <p>Sci-Fi · Adventure</p>
-
-      <button class="watch-btn">▶ Watch</button>
-
-    </article>
-
-  </div>
-</section>
-
-<!-- VIDEO PLAYER -->
-
-<section id="watch">
-
-  <div class="player-card">
-
-    <div class="player-head">
-      <h2 id="movie-title">Now Playing</h2>
-      <span class="tag">NIGHTSCREEN PLAYER</span>
-    </div>
-
-    <div class="movie-player" id="movie-player">
-    </div>
-
-    <div class="player-info">
-      Enjoy your movie on NightScreen.
-    </div>
-
-  </div>
-
-</section>
-
-</main>
-
-<footer>
-  © 2026 NightScreen · Stream responsibly
-</footer>
-
-<script>
-
-// Add your authorized streaming embed URLs here.
-
-const movies = {
-  clayface: {
-    title: "Clayface",
-    src: "YOUR_AUTHORIZED_CLAYFACE_EMBED_URL"
-  },
-
-  hailmary: {
-    title: "Project Hail Mary",
-    src: "YOUR_AUTHORIZED_HAIL_MARY_EMBED_URL"
-  }
-};
-
-function playMovie(id) {
-
-  const movie = movies[id];
-
-  if (!movie) return;
-
-  document.getElementById("movie-title").textContent =
-    movie.title;
-
-  const player = document.getElementById("movie-player");
-
-  player.innerHTML = "";
-
-  const iframe = document.createElement("iframe");
-
-  iframe.src = movie.src;
-  iframe.title = movie.title;
-  iframe.allowFullscreen = true;
-  iframe.loading = "lazy";
-
-  player.appendChild(iframe);
-
-  document.getElementById("watch").style.display = "block";
-
-  document.getElementById("watch").scrollIntoView({
-    behavior: "smooth"
-  });
-}
-
-</script>
-
+    <section class="notice" id="about">
+      <strong>About this site</strong><br>
+      NightScreen is a front-end template. It does not host or provide movie files. Only embed content you own or are authorized to stream, and follow the provider's terms.
+    </section>
+  </main>
+  <footer>© 2026 NightScreen · Stream responsibly</footer>
 </body>
 </html>
