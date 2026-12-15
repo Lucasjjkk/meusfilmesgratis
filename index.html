@@ -28,7 +28,7 @@
     .player-head { padding:18px 22px; display:flex; justify-content:space-between; align-items:center; gap:12px; }
     .player-head h2 { font-size:1.05rem; margin:0; }
     .tag { color:#d7caff; background:#8b5cf626; border:1px solid #a78bfa55; border-radius:99px; padding:5px 10px; font-size:.75rem; white-space:nowrap; }
-    .picker { display:flex; flex-wrap:wrap; gap:10px; padding:0 22px 18px; max-height:140px; overflow-y:auto; }
+    .picker { display:flex; flex-wrap:wrap; gap:10px; padding:0 22px 18px; }
     .picker button { cursor:pointer; color:#e9e5ff; background:#ffffff0d; border:1px solid #ffffff22; border-radius:99px; padding:8px 16px; font:inherit; font-size:.9rem; transition:background .2s,border-color .2s; }
     .picker button:hover { background:#8b5cf633; }
     .picker button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:#fff; }
@@ -156,90 +156,299 @@
 
     // Conteúdo em que tens autorização para o filme completo.
     // Chave = ID do IMDb (começa por "tt"), valor = URL de embed autorizado.
+    // Ex.: const AUTHORIZED = { tt1254207: "https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ" };
     const AUTHORIZED = {};
 
     // Destaques fixos (botões por cima do leitor).
-    // Troca "MERDA" por um URL de embed (https://...) onde tenhas autorização.
+    // Preenche "title", "desc" e "url" em cada um dos 100 espaços.
     const featured = [
-      { title: "The Godfather", desc: "1972 · Drama · A saga de uma família mafiosa em Nova Iorque.", url: "MERDA" },
-      { title: "The Shawshank Redemption", desc: "1994 · Drama · A amizade de dois presos numa penitenciária.", url: "MERDA" },
-      { title: "The Dark Knight", desc: "2008 · Ação · Batman enfrenta o Joker em Gotham.", url: "MERDA" },
-      { title: "Pulp Fiction", desc: "1994 · Crime · Histórias cruzadas de gangsters em Los Angeles.", url: "MERDA" },
-      { title: "Fight Club", desc: "1999 · Drama · Um insone funda um clube de luta clandestino.", url: "https://cinesrc.st/embed/movie/550-fight-club" },
-      { title: "Forrest Gump", desc: "1994 · Drama · A vida extraordinária de um homem simples.", url: "MERDA" },
-      { title: "Inception", desc: "2010 · Ficção científica · Ladrões que roubam segredos através dos sonhos.", url: "MERDA" },
-      { title: "The Matrix", desc: "1999 · Ficção científica · Um hacker descobre que a realidade é uma simulação.", url: "MERDA" },
-      { title: "Goodfellas", desc: "1990 · Crime · A ascensão e queda de um gangster.", url: "MERDA" },
-      { title: "Se7en", desc: "1995 · Thriller · Dois detetives perseguem um assassino dos sete pecados.", url: "MERDA" },
-      { title: "The Silence of the Lambs", desc: "1991 · Thriller · Uma agente do FBI pede ajuda a Hannibal Lecter.", url: "MERDA" },
-      { title: "Schindler's List", desc: "1993 · Drama · Um empresário salva judeus durante o Holocausto.", url: "MERDA" },
-      { title: "Star Wars: A New Hope", desc: "1977 · Aventura · Um jovem junta-se à rebelião contra o Império.", url: "MERDA" },
-      { title: "The Empire Strikes Back", desc: "1980 · Aventura · A rebelião é perseguida por Darth Vader.", url: "MERDA" },
-      { title: "Return of the Jedi", desc: "1983 · Aventura · O desfecho da trilogia original de Star Wars.", url: "MERDA" },
-      { title: "Alien", desc: "1979 · Terror · A tripulação de uma nave encontra uma criatura mortal.", url: "MERDA" },
-      { title: "Aliens", desc: "1986 · Ação · Ripley regressa ao planeta dos xenomorfos.", url: "MERDA" },
-      { title: "Blade Runner", desc: "1982 · Ficção científica · Um caçador de andróides num futuro sombrio.", url: "MERDA" },
-      { title: "Terminator 2: Judgment Day", desc: "1991 · Ação · Um ciborgue protege um rapaz de uma máquina assassina.", url: "MERDA" },
-      { title: "Jurassic Park", desc: "1993 · Aventura · Um parque temático de dinossauros sai do controlo.", url: "MERDA" },
-      { title: "Back to the Future", desc: "1985 · Comédia · Um adolescente viaja ao passado numa DeLorean.", url: "MERDA" },
-      { title: "E.T. the Extra-Terrestrial", desc: "1982 · Família · Um rapaz faz amizade com um extraterrestre.", url: "MERDA" },
-      { title: "Raiders of the Lost Ark", desc: "1981 · Aventura · Indiana Jones procura a Arca da Aliança.", url: "MERDA" },
-      { title: "Jaws", desc: "1975 · Thriller · Um tubarão aterroriza uma praia de veraneio.", url: "MERDA" },
-      { title: "Titanic", desc: "1997 · Romance · Um amor a bordo do navio condenado.", url: "MERDA" },
-      { title: "Avatar", desc: "2009 · Ficção científica · Um fuzileiro humano entre os Na'vi de Pandora.", url: "MERDA" },
-      { title: "Gladiator", desc: "2000 · Ação · Um general romano torna-se gladiador para se vingar.", url: "MERDA" },
-      { title: "Braveheart", desc: "1995 · Drama histórico · A revolta de William Wallace contra a Inglaterra.", url: "MERDA" },
-      { title: "Saving Private Ryan", desc: "1998 · Guerra · Uma missão para resgatar um soldado na Normandia.", url: "MERDA" },
-      { title: "The Lord of the Rings: The Fellowship of the Ring", desc: "2001 · Fantasia · Começa a jornada para destruir o Anel.", url: "MERDA" },
-      { title: "The Lord of the Rings: The Two Towers", desc: "2002 · Fantasia · A Sociedade do Anel divide-se enquanto a guerra avança.", url: "MERDA" },
-      { title: "The Lord of the Rings: The Return of the King", desc: "2003 · Fantasia · A batalha final pela Terra Média.", url: "MERDA" },
-      { title: "Harry Potter and the Sorcerer's Stone", desc: "2001 · Fantasia · Um rapaz descobre que é feiticeiro.", url: "MERDA" },
-      { title: "The Hobbit: An Unexpected Journey", desc: "2012 · Fantasia · Bilbo parte com anões para recuperar um reino.", url: "MERDA" },
-      { title: "Toy Story", desc: "1995 · Animação · Os brinquedos ganham vida quando ninguém vê.", url: "MERDA" },
-      { title: "Finding Nemo", desc: "2003 · Animação · Um peixe-palhaço atravessa o oceano à procura do filho.", url: "MERDA" },
-      { title: "The Lion King", desc: "1994 · Animação · Um jovem leão luta pelo seu reino.", url: "MERDA" },
-      { title: "Up", desc: "2009 · Animação · Um idoso voa numa casa presa a balões.", url: "MERDA" },
-      { title: "WALL·E", desc: "2008 · Animação · Um robô solitário limpa a Terra abandonada.", url: "MERDA" },
-      { title: "Spirited Away", desc: "2001 · Animação · Uma menina presa num mundo de espíritos.", url: "MERDA" },
-      { title: "My Neighbor Totoro", desc: "1988 · Animação · Duas irmãs conhecem um espírito da floresta.", url: "MERDA" },
-      { title: "Princess Mononoke", desc: "1997 · Animação · Um príncipe no conflito entre humanos e deuses da floresta.", url: "MERDA" },
-      { title: "Shrek", desc: "2001 · Animação · Um ogre parte numa missão para salvar uma princesa.", url: "MERDA" },
-      { title: "Monsters, Inc.", desc: "2001 · Animação · Monstros que recolhem gritos de crianças.", url: "MERDA" },
-      { title: "The Incredibles", desc: "2004 · Animação · Uma família de super-heróis tenta viver como normal.", url: "MERDA" },
-      { title: "Ratatouille", desc: "2007 · Animação · Um rato sonha ser chefe de cozinha em Paris.", url: "MERDA" },
-      { title: "Coco", desc: "2017 · Animação · Um rapaz viaja à Terra dos Mortos no Dia dos Mortos.", url: "MERDA" },
-      { title: "Inside Out", desc: "2015 · Animação · As emoções de uma menina vivem na sua cabeça.", url: "MERDA" },
-      { title: "Interstellar", desc: "2014 · Ficção científica · Exploradores procuram um novo lar para a humanidade.", url: "MERDA" },
-      { title: "Memento", desc: "2000 · Thriller · Um homem sem memória de curto prazo procura o assassino da mulher.", url: "MERDA" },
-      { title: "The Prestige", desc: "2006 · Mistério · A rivalidade obsessiva entre dois ilusionistas.", url: "MERDA" },
-      { title: "Oppenheimer", desc: "2023 · Drama histórico · A criação da bomba atómica.", url: "MERDA" },
-      { title: "Dunkirk", desc: "2017 · Guerra · A evacuação de soldados aliados em Dunquerque.", url: "MERDA" },
-      { title: "Parasite", desc: "2019 · Thriller · Uma família pobre infiltra-se numa casa rica.", url: "MERDA" },
-      { title: "Oldboy", desc: "2003 · Thriller · Um homem libertado após 15 anos de cativeiro procura respostas.", url: "MERDA" },
-      { title: "Seven Samurai", desc: "1954 · Aventura · Samurais defendem uma aldeia de bandidos.", url: "MERDA" },
-      { title: "Rashomon", desc: "1950 · Drama · Um crime contado por quatro versões diferentes.", url: "MERDA" },
-      { title: "Tokyo Story", desc: "1953 · Drama · Pais idosos visitam os filhos adultos em Tóquio.", url: "MERDA" },
-      { title: "Casablanca", desc: "1942 · Romance · Amor e dever na cidade marroquina durante a guerra.", url: "MERDA" },
-      { title: "Citizen Kane", desc: "1941 · Drama · A vida de um magnata da imprensa.", url: "MERDA" },
-      { title: "Gone with the Wind", desc: "1939 · Romance · Uma mulher sulista durante a Guerra Civil americana.", url: "MERDA" },
-      { title: "The Wizard of Oz", desc: "1939 · Fantasia · Dorothy segue o caminho de tijolos amarelos.", url: "MERDA" },
-      { title: "Psycho", desc: "1960 · Terror · Uma fuga leva a um motel sinistro.", url: "MERDA" },
-      { title: "Vertigo", desc: "1958 · Mistério · Um detetive com vertigens fica obcecado por uma mulher.", url: "MERDA" },
-      { title: "Rear Window", desc: "1954 · Suspense · Um fotógrafo imobilizado suspeita de um crime na vizinhança.", url: "MERDA" },
-      { title: "North by Northwest", desc: "1959 · Suspense · Um publicitário é confundido com um espião.", url: "MERDA" },
-      { title: "Some Like It Hot", desc: "1959 · Comédia · Dois músicos disfarçam-se de mulheres para fugir à máfia.", url: "MERDA" },
-      { title: "Singin' in the Rain", desc: "1952 · Musical · A transição de Hollywood para o cinema sonoro.", url: "MERDA" },
-      { title: "It's a Wonderful Life", desc: "1946 · Drama · Um homem vê como o mundo seria sem ele.", url: "MERDA" },
-      { title: "12 Angry Men", desc: "1957 · Drama · Doze jurados debatem um veredicto de homicídio.", url: "MERDA" },
-      { title: "Taxi Driver", desc: "1976 · Drama · Um motorista de táxi insone mergulha na obsessão.", url: "MERDA" },
-      { title: "Raging Bull", desc: "1980 · Drama · A ascensão e queda do pugilista Jake LaMotta.", url: "MERDA" },
-      { title: "Apocalypse Now", desc: "1979 · Guerra · Uma missão fluvial rumo ao coração da loucura no Vietname.", url: "MERDA" },
-      { title: "Full Metal Jacket", desc: "1987 · Guerra · Recrutas fuzileiros treinam e combatem no Vietname.", url: "MERDA" },
-      { title: "A Clockwork Orange", desc: "1971 · Ficção científica · Um jovem violento e a tentativa de o reabilitar.", url: "MERDA" },
-      { title: "2001: A Space Odyssey", desc: "1968 · Ficção científica · Uma missão espacial e uma inteligência artificial.", url: "MERDA" },
-      { title: "The Shining", desc: "1980 · Terror · Um escritor enlouquece num hotel isolado no inverno.", url: "MERDA" },
-      { title: "One Flew Over the Cuckoo's Nest", desc: "1975 · Drama · Um homem desafia a ordem de um hospital psiquiátrico.", url: "MERDA" },
-      { title: "The Departed", desc: "2006 · Crime · Um polícia infiltrado e um gangster infiltrado na polícia.", url: "MERDA" },
-      { title: "Fargo", desc: "1996 · Crime · Um rapto mal planeado no Minnesota.", url: "MERDA" },
-      { title: "No Country for Old Men", desc: "2007 · Thriller · Uma mala de dinheiro e um assassino implacável.", url: "MERDA" },
-      { title: "The Big Lebowski", desc: "1998 · Comédia · Um preguiçoso é confundido com um milionário h
+      { title: "hail mary", desc: "", url: "https://cinesrc.st/embed/movie/687163-project-hail-mary" },
+      { title: "Fight club", desc: "", url: "https://cinesrc.st/embed/movie/550-fight-club" },
+      { title: "Filme 3", desc: "", url: "" },
+      { title: "Filme 4", desc: "", url: "" },
+      { title: "Filme 5", desc: "", url: "" },
+      { title: "Filme 6", desc: "", url: "" },
+      { title: "Filme 7", desc: "", url: "" },
+      { title: "Filme 8", desc: "", url: "" },
+      { title: "Filme 9", desc: "", url: "" },
+      { title: "Filme 10", desc: "", url: "" },
+      { title: "Filme 11", desc: "", url: "" },
+      { title: "Filme 12", desc: "", url: "" },
+      { title: "Filme 13", desc: "", url: "" },
+      { title: "Filme 14", desc: "", url: "" },
+      { title: "Filme 15", desc: "", url: "" },
+      { title: "Filme 16", desc: "", url: "" },
+      { title: "Filme 17", desc: "", url: "" },
+      { title: "Filme 18", desc: "", url: "" },
+      { title: "Filme 19", desc: "", url: "" },
+      { title: "Filme 20", desc: "", url: "" },
+      { title: "Filme 21", desc: "", url: "" },
+      { title: "Filme 22", desc: "", url: "" },
+      { title: "Filme 23", desc: "", url: "" },
+      { title: "Filme 24", desc: "", url: "" },
+      { title: "Filme 25", desc: "", url: "" },
+      { title: "Filme 26", desc: "", url: "" },
+      { title: "Filme 27", desc: "", url: "" },
+      { title: "Filme 28", desc: "", url: "" },
+      { title: "Filme 29", desc: "", url: "" },
+      { title: "Filme 30", desc: "", url: "" },
+      { title: "Filme 31", desc: "", url: "" },
+      { title: "Filme 32", desc: "", url: "" },
+      { title: "Filme 33", desc: "", url: "" },
+      { title: "Filme 34", desc: "", url: "" },
+      { title: "Filme 35", desc: "", url: "" },
+      { title: "Filme 36", desc: "", url: "" },
+      { title: "Filme 37", desc: "", url: "" },
+      { title: "Filme 38", desc: "", url: "" },
+      { title: "Filme 39", desc: "", url: "" },
+      { title: "Filme 40", desc: "", url: "" },
+      { title: "Filme 41", desc: "", url: "" },
+      { title: "Filme 42", desc: "", url: "" },
+      { title: "Filme 43", desc: "", url: "" },
+      { title: "Filme 44", desc: "", url: "" },
+      { title: "Filme 45", desc: "", url: "" },
+      { title: "Filme 46", desc: "", url: "" },
+      { title: "Filme 47", desc: "", url: "" },
+      { title: "Filme 48", desc: "", url: "" },
+      { title: "Filme 49", desc: "", url: "" },
+      { title: "Filme 50", desc: "", url: "" },
+      { title: "Filme 51", desc: "", url: "" },
+      { title: "Filme 52", desc: "", url: "" },
+      { title: "Filme 53", desc: "", url: "" },
+      { title: "Filme 54", desc: "", url: "" },
+      { title: "Filme 55", desc: "", url: "" },
+      { title: "Filme 56", desc: "", url: "" },
+      { title: "Filme 57", desc: "", url: "" },
+      { title: "Filme 58", desc: "", url: "" },
+      { title: "Filme 59", desc: "", url: "" },
+      { title: "Filme 60", desc: "", url: "" },
+      { title: "Filme 61", desc: "", url: "" },
+      { title: "Filme 62", desc: "", url: "" },
+      { title: "Filme 63", desc: "", url: "" },
+      { title: "Filme 64", desc: "", url: "" },
+      { title: "Filme 65", desc: "", url: "" },
+      { title: "Filme 66", desc: "", url: "" },
+      { title: "Filme 67", desc: "", url: "" },
+      { title: "Filme 68", desc: "", url: "" },
+      { title: "Filme 69", desc: "", url: "" },
+      { title: "Filme 70", desc: "", url: "" },
+      { title: "Filme 71", desc: "", url: "" },
+      { title: "Filme 72", desc: "", url: "" },
+      { title: "Filme 73", desc: "", url: "" },
+      { title: "Filme 74", desc: "", url: "" },
+      { title: "Filme 75", desc: "", url: "" },
+      { title: "Filme 76", desc: "", url: "" },
+      { title: "Filme 77", desc: "", url: "" },
+      { title: "Filme 78", desc: "", url: "" },
+      { title: "Filme 79", desc: "", url: "" },
+      { title: "Filme 80", desc: "", url: "" },
+      { title: "Filme 81", desc: "", url: "" },
+      { title: "Filme 82", desc: "", url: "" },
+      { title: "Filme 83", desc: "", url: "" },
+      { title: "Filme 84", desc: "", url: "" },
+      { title: "Filme 85", desc: "", url: "" },
+      { title: "Filme 86", desc: "", url: "" },
+      { title: "Filme 87", desc: "", url: "" },
+      { title: "Filme 88", desc: "", url: "" },
+      { title: "Filme 89", desc: "", url: "" },
+      { title: "Filme 90", desc: "", url: "" },
+      { title: "Filme 91", desc: "", url: "" },
+      { title: "Filme 92", desc: "", url: "" },
+      { title: "Filme 93", desc: "", url: "" },
+      { title: "Filme 94", desc: "", url: "" },
+      { title: "Filme 95", desc: "", url: "" },
+      { title: "Filme 96", desc: "", url: "" },
+      { title: "Filme 97", desc: "", url: "" },
+      { title: "Filme 98", desc: "", url: "" },
+      { title: "Filme 99", desc: "", url: "" },
+      { title: "Filme 100", desc: "", url: "" }
+    ];
+
+    // ---------- Elementos ----------
+    const player = document.getElementById("player");
+    const picker = document.getElementById("picker");
+    const nowTitle = document.getElementById("now-title");
+    const nowDesc = document.getElementById("now-desc");
+    const playerTag = document.getElementById("player-tag");
+    const noVideo = document.getElementById("no-video");
+    const noVideoInner = document.getElementById("no-video-inner");
+    const grid = document.getElementById("grid");
+    const statusEl = document.getElementById("status");
+    const chips = document.getElementById("chips");
+    const form = document.getElementById("search-form");
+    const q = document.getElementById("q");
+    const moreBtn = document.getElementById("more");
+
+    // ---------- Leitor ----------
+    function showVideo(url, title, desc, tag) {
+      nowTitle.textContent = title;
+      nowDesc.textContent = desc || "";
+      playerTag.textContent = tag;
+      noVideo.classList.remove("show");
+      player.style.display = "";
+      player.src = url;
+      player.title = title;
+    }
+
+    function showNoVideo(title, desc, tag) {
+      nowTitle.textContent = title;
+      nowDesc.textContent = desc || "";
+      playerTag.textContent = tag;
+      player.removeAttribute("src");
+      player.style.display = "none";
+
+      noVideoInner.innerHTML = "";
+      const msg = document.createElement("div");
+      msg.textContent = "Não há vídeo autorizado para este título.";
+      const link = document.createElement("a");
+      link.href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(title + " trailer");
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.textContent = "Procurar o trailer no YouTube";
+      noVideoInner.append(msg, link);
+      noVideo.classList.add("show");
+    }
+
+    function selectFeatured(i) {
+      const m = featured[i];
+      showVideo(m.url, m.title, m.desc, "VÍDEO INCORPORADO");
+      picker.querySelectorAll("button").forEach((b, j) =>
+        b.setAttribute("aria-pressed", String(i === j))
+      );
+    }
+
+    featured.forEach((m, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = m.title;
+      b.setAttribute("aria-pressed", "false");
+      b.addEventListener("click", () => selectFeatured(i));
+      picker.appendChild(b);
+    });
+
+    // ---------- OMDb ----------
+    async function omdb(params) {
+      const qs = new URLSearchParams({ apikey: API_KEY, ...params });
+      const res = await fetch("https://www.omdbapi.com/?" + qs);
+      if (!res.ok) throw new Error("OMDb " + res.status);
+      return res.json();
+    }
+
+    async function playMovie(m) {
+      picker.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", "false"));
+      document.getElementById("watch").scrollIntoView({ behavior: "smooth", block: "start" });
+
+      let desc = "A carregar…";
+      nowTitle.textContent = m.Title;
+      nowDesc.textContent = desc;
+
+      try {
+        const d = await omdb({ i: m.imdbID, plot: "short" });
+        const extra = [d.Year, d.Genre, d.imdbRating && d.imdbRating !== "N/A" ? "IMDb " + d.imdbRating : null]
+          .filter(x => x && x !== "N/A").join(" · ");
+        const plot = d.Plot && d.Plot !== "N/A" ? d.Plot : "Sem sinopse.";
+        desc = extra ? extra + " — " + plot : plot;
+      } catch (e) {
+        desc = "Não foi possível carregar os detalhes.";
+      }
+
+      if (AUTHORIZED[m.imdbID]) {
+        showVideo(AUTHORIZED[m.imdbID], m.Title, desc, "FILME COMPLETO");
+      } else {
+        showNoVideo(m.Title, desc, "INFORMAÇÃO");
+      }
+    }
+
+    // ---------- Grelha ----------
+    let currentTerm = "";
+    let currentPage = 1;
+    let totalResults = 0;
+    let shown = 0;
+
+    function addCards(list) {
+      list.forEach(m => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "card";
+
+        if (m.Poster && m.Poster !== "N/A") {
+          const img = document.createElement("img");
+          img.src = m.Poster;
+          img.alt = "";
+          img.loading = "lazy";
+          img.referrerPolicy = "no-referrer";
+          card.appendChild(img);
+        } else {
+          const ph = document.createElement("div");
+          ph.className = "ph";
+          ph.textContent = "Sem póster";
+          card.appendChild(ph);
+        }
+
+        const label = document.createElement("span");
+        label.textContent = m.Year ? `${m.Title} (${m.Year})` : m.Title;
+        card.appendChild(label);
+
+        card.addEventListener("click", () => playMovie(m));
+        grid.appendChild(card);
+      });
+    }
+
+    async function search(term, page = 1) {
+      if (page === 1) {
+        grid.innerHTML = "";
+        shown = 0;
+        moreBtn.classList.remove("show");
+      }
+      statusEl.textContent = "A carregar…";
+      currentTerm = term;
+      currentPage = page;
+
+      if (API_KEY === "A_TUA_CHAVE") {
+        statusEl.textContent = "Falta a chave da API do OMDb (variável API_KEY no script).";
+        return;
+      }
+
+      try {
+        const data = await omdb({ s: term, type: "movie", page });
+        if (data.Response === "False") {
+          statusEl.textContent = data.Error === "Movie not found!"
+            ? "Nenhum filme encontrado."
+            : (data.Error || "Erro ao contactar o OMDb.");
+          return;
+        }
+        totalResults = parseInt(data.totalResults, 10) || 0;
+        addCards(data.Search);
+        shown += data.Search.length;
+        statusEl.textContent = "";
+        moreBtn.classList.toggle("show", shown < totalResults);
+      } catch (e) {
+        statusEl.textContent = "Erro ao contactar o OMDb. Tenta novamente.";
+      }
+    }
+
+    // ---------- Eventos ----------
+    chips.addEventListener("click", e => {
+      const b = e.target.closest("button[data-term]");
+      if (!b) return;
+      chips.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+      q.value = "";
+      search(b.dataset.term);
+    });
+
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      const term = q.value.trim();
+      if (!term) return;
+      chips.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", "false"));
+      search(term);
+    });
+
+    moreBtn.addEventListener("click", () => search(currentTerm, currentPage + 1));
+
+    // ---------- Arranque ----------
+    selectFeatured(0);
+    search("Batman");
+  </script>
+</body>
+</html>
