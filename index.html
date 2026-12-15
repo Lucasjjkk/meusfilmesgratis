@@ -1,380 +1,668 @@
-<!DOCTYPE html>
-<html lang="pt">
+
+<?php
+declare(strict_types=1);
+session_start();
+
+/* =========================================
+   NIGHTSCREEN / MOVIEHUB
+   PHP 8.2+ | SQLite
+========================================= */
+
+$db = new PDO('sqlite:' . __DIR__ . '/moviehub.sqlite');
+$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+$db->exec("
+CREATE TABLE IF NOT EXISTS movies (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    poster TEXT DEFAULT '',
+    video_url TEXT NOT NULL,
+    embed_url TEXT DEFAULT '',
+    download_url TEXT DEFAULT '',
+    year INTEGER,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    type TEXT NOT NULL,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    message TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+");
+
+function e($value): string {
+    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+}
+
+function validUrl(string $url): bool {
+    if ($url === '') return true;
+
+    return filter_var($url, FILTER_VALIDATE_URL) !== false
+        && parse_url($url, PHP_URL_SCHEME) === 'https';
+}
+
+function csrfToken(): string {
+    if (empty($_SESSION['csrf'])) {
+        $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf'];
+}
+
+function headerHtml(string $title): void {
+    echo '<!DOCTYPE html>
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#090b12">
-  <meta name="description" content="NightScreen: o teu lounge de filmes.">
-  <title>NightScreen — Movie Lounge</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>">
-  <style>
-    :root { color-scheme: dark; --bg:#090b12; --panel:#141824; --muted:#a8afc0; --accent:#8b5cf6; }
-    * { box-sizing:border-box; }
-    body { margin:0; background:radial-gradient(ellipse at 50% -20%,#29204b 0%,var(--bg) 55%); color:#f7f7fb; font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; min-height:100vh; min-height:100dvh; }
-    a:focus-visible, button:focus-visible, input:focus-visible { outline:3px solid #c4b5fd; outline-offset:3px; border-radius:8px; }
-    header { display:flex; align-items:center; justify-content:space-between; gap:20px; padding:22px clamp(18px,5vw,72px); border-bottom:1px solid #ffffff15; }
-    .brand { font-weight:850; letter-spacing:.04em; font-size:1.25rem; }
-    .brand span { color:#a78bfa; }
-    nav a { color:#d5d7e2; text-decoration:none; margin-left:22px; font-size:.94rem; }
-    nav a:hover { color:#fff; }
-    main { width:min(1100px,92vw); margin:54px auto 80px; }
-    .eyebrow { color:#b9a4ff; text-transform:uppercase; letter-spacing:.16em; font-size:.76rem; font-weight:750; }
-    h1 { font-size:clamp(2rem,5vw,3.7rem); line-height:1.08; margin:10px 0 12px; }
-    .intro { color:var(--muted); max-width:650px; margin:0 0 30px; }
-    .player-card { background:var(--panel); border:1px solid #ffffff17; border-radius:20px; overflow:hidden; box-shadow:0 24px 80px #0008; }
-    .player-head { padding:18px 22px; display:flex; justify-content:space-between; align-items:center; gap:12px; }
-    .player-head h2 { font-size:1.05rem; margin:0; }
-    .tag { color:#d7caff; background:#8b5cf626; border:1px solid #a78bfa55; border-radius:99px; padding:5px 10px; font-size:.75rem; white-space:nowrap; }
-    .picker { display:flex; flex-wrap:wrap; gap:10px; padding:0 22px 18px; }
-    .picker button { cursor:pointer; color:#e9e5ff; background:#ffffff0d; border:1px solid #ffffff22; border-radius:99px; padding:8px 16px; font:inherit; font-size:.9rem; transition:background .2s,border-color .2s; }
-    .picker button:hover { background:#8b5cf633; }
-    .picker button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:#fff; }
-    .frame-wrap { position:relative; width:100%; aspect-ratio:16/9; background:#05060a; }
-    iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
-    .no-video { position:absolute; inset:0; display:none; place-items:center; text-align:center; padding:24px; color:var(--muted); }
-    .no-video.show { display:grid; }
-    .no-video a { display:inline-block; margin-top:12px; color:#fff; background:var(--accent); text-decoration:none; padding:9px 18px; border-radius:99px; font-size:.9rem; }
-    .details { padding:22px; display:grid; grid-template-columns:1fr auto; gap:18px; align-items:center; }
-    .details p { color:var(--muted); margin:6px 0 0; }
-    .details a { color:#b9a4ff; }
-    .browse { margin-top:44px; }
-    .browse h2 { font-size:1.3rem; margin:0 0 14px; }
-    .search { display:flex; gap:10px; margin-bottom:18px; flex-wrap:wrap; }
-    .search input { flex:1 1 240px; background:#ffffff0d; border:1px solid #ffffff22; color:#fff; border-radius:99px; padding:10px 18px; font:inherit; }
-    .search button, .chips button, .more { cursor:pointer; font:inherit; font-size:.9rem; color:#e9e5ff; background:#ffffff0d; border:1px solid #ffffff22; border-radius:99px; padding:10px 18px; transition:background .2s; }
-    .search button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
-    .search button:hover, .chips button:hover, .more:hover { background:#8b5cf644; }
-    .chips { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px; }
-    .chips button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:#fff; }
-    .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:16px; }
-    .card { cursor:pointer; text-align:left; font:inherit; color:inherit; background:var(--panel); border:1px solid #ffffff14; border-radius:14px; padding:0; overflow:hidden; transition:transform .2s,border-color .2s; }
-    .card:hover { transform:translateY(-4px); border-color:#a78bfa88; }
-    .card img, .card .ph { display:block; width:100%; aspect-ratio:2/3; object-fit:cover; background:#1c2133; }
-    .card .ph { display:grid; place-items:center; color:var(--muted); font-size:.8rem; padding:10px; text-align:center; }
-    .card span { display:block; padding:10px 12px 12px; font-size:.88rem; line-height:1.3; }
-    .status { color:var(--muted); padding:12px 0; }
-    .more { display:none; margin:22px auto 0; }
-    .more.show { display:block; }
-    .notice { margin-top:22px; padding:16px 18px; border-radius:12px; background:#ffffff08; border:1px solid #ffffff14; color:var(--muted); font-size:.9rem; }
-    footer { border-top:1px solid #ffffff15; padding:24px; text-align:center; color:#858da1; font-size:.85rem; }
-    footer p { margin:4px 0; }
-    footer a { color:#b9a4ff; }
-    @media(max-width:600px) {
-      header { align-items:flex-start; flex-direction:column; }
-      nav a { margin:0 16px 0 0; }
-      main { margin-top:36px; }
-      .details { grid-template-columns:1fr; }
-      .grid { grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:12px; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090b12">
+<title>' . e($title) . ' — NightScreen</title>
+<style>
+:root {
+    color-scheme: dark;
+    --bg:#090b12;
+    --panel:#141824;
+    --muted:#a8afc0;
+    --accent:#8b5cf6;
+}
+
+* { box-sizing:border-box; }
+
+body {
+    margin:0;
+    background:radial-gradient(
+        ellipse at 50% -20%,#29204b 0%,var(--bg) 55%
+    );
+    color:#f7f7fb;
+    font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;
+    min-height:100vh;
+}
+
+header {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:20px;
+    padding:22px clamp(18px,5vw,72px);
+    border-bottom:1px solid #ffffff15;
+}
+
+.brand {
+    font-weight:850;
+    letter-spacing:.04em;
+    font-size:1.25rem;
+    color:white;
+    text-decoration:none;
+}
+
+.brand span { color:#a78bfa; }
+
+nav {
+    display:flex;
+    flex-wrap:wrap;
+    gap:22px;
+}
+
+nav a {
+    color:#d5d7e2;
+    text-decoration:none;
+    font-size:.94rem;
+}
+
+nav a:hover { color:#a78bfa; }
+
+main {
+    width:min(1100px,92vw);
+    margin:54px auto 80px;
+    min-height:65vh;
+}
+
+.eyebrow {
+    color:#b9a4ff;
+    text-transform:uppercase;
+    letter-spacing:.16em;
+    font-size:.76rem;
+    font-weight:750;
+}
+
+h1 {
+    font-size:clamp(2rem,5vw,3.7rem);
+    line-height:1.08;
+    margin:10px 0 12px;
+}
+
+h2 { font-size:1.3rem; }
+
+.intro {
+    color:var(--muted);
+    max-width:650px;
+    margin:0 0 30px;
+}
+
+.player-card {
+    background:var(--panel);
+    border:1px solid #ffffff17;
+    border-radius:20px;
+    overflow:hidden;
+    box-shadow:0 24px 80px #0008;
+}
+
+.player-head {
+    padding:18px 22px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:12px;
+}
+
+.player-head h2 {
+    font-size:1.05rem;
+    margin:0;
+}
+
+.tag {
+    color:#d7caff;
+    background:#8b5cf626;
+    border:1px solid #a78bfa55;
+    border-radius:99px;
+    padding:5px 10px;
+    font-size:.75rem;
+    white-space:nowrap;
+}
+
+.frame-wrap {
+    position:relative;
+    width:100%;
+    aspect-ratio:16/9;
+    background:#05060a;
+}
+
+.frame-wrap iframe,
+.frame-wrap video {
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    border:0;
+    background:#05060a;
+}
+
+.details {
+    padding:22px;
+    display:grid;
+    grid-template-columns:1fr auto;
+    gap:18px;
+    align-items:center;
+}
+
+.details p { color:var(--muted); margin:6px 0 0; }
+
+.button {
+    display:inline-block;
+    background:var(--accent);
+    color:white;
+    padding:11px 18px;
+    border:0;
+    border-radius:9px;
+    text-decoration:none;
+    cursor:pointer;
+    font-weight:650;
+}
+
+.button:hover { background:#7443dc; }
+
+.secondary {
+    background:#29223c;
+    border:1px solid #8b5cf655;
+}
+
+.movies {
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(190px,1fr));
+    gap:22px;
+    margin-top:30px;
+}
+
+.movie {
+    background:var(--panel);
+    border:1px solid #ffffff12;
+    border-radius:13px;
+    overflow:hidden;
+    transition:transform .2s,border-color .2s;
+}
+
+.movie:hover {
+    transform:translateY(-4px);
+    border-color:#8b5cf6;
+}
+
+.movie img {
+    width:100%;
+    aspect-ratio:2/3;
+    object-fit:cover;
+    display:block;
+    background:#202333;
+}
+
+.movie-info { padding:14px; }
+
+.movie h3 { margin:0 0 5px; font-size:1rem; }
+
+.movie p { color:var(--muted); font-size:.88rem; }
+
+.search {
+    display:flex;
+    gap:10px;
+    margin:25px 0;
+}
+
+input,textarea {
+    display:block;
+    width:100%;
+    padding:13px;
+    margin:12px 0;
+    background:#20232d;
+    color:white;
+    border:1px solid #444;
+    border-radius:8px;
+    font:inherit;
+}
+
+textarea { min-height:150px; resize:vertical; }
+
+form button {
+    font:inherit;
+}
+
+.notice {
+    margin-top:22px;
+    padding:18px;
+    border-radius:12px;
+    background:#ffffff08;
+    border:1px solid #ffffff14;
+    color:var(--muted);
+    font-size:.9rem;
+}
+
+.success { color:#86efac; }
+.error { color:#fca5a5; }
+
+.empty {
+    color:var(--muted);
+    padding:30px;
+    text-align:center;
+    background:#ffffff08;
+    border-radius:12px;
+}
+
+footer {
+    border-top:1px solid #ffffff15;
+    padding:24px;
+    text-align:center;
+    color:#858da1;
+    font-size:.85rem;
+}
+
+footer a { color:#b9a4ff; text-decoration:none; }
+
+@media(max-width:600px) {
+    header {
+        align-items:flex-start;
+        flex-direction:column;
     }
-    @media (prefers-reduced-motion: reduce) {
-      * { transition:none !important; animation:none !important; scroll-behavior:auto !important; }
+
+    main { margin-top:36px; }
+
+    .details { grid-template-columns:1fr; }
+
+    .search { flex-direction:column; }
+
+    .movies {
+        grid-template-columns:repeat(2,minmax(0,1fr));
+        gap:12px;
     }
-  </style>
+}
+</style>
 </head>
 <body>
-  <header>
-    <div class="brand">NIGHT<span>SCREEN</span></div>
-    <nav aria-label="Navegação principal"><a href="#watch">Ver</a><a href="#browse">Explorar</a><a href="#about">Sobre</a></nav>
-  </header>
 
-  <main>
-    <div class="eyebrow">O teu lounge de filmes</div>
-    <h1>Carrega em play.<br>Põe-te à vontade.</h1>
-    <p class="intro">Pesquisa qualquer filme. Os clássicos em domínio público tocam completos; para os restantes tens a informação e o trailer oficial.</p>
+<header>
+    <a class="brand" href="index.php">NIGHT<span>SCREEN</span></a>
+    <nav aria-label="Main navigation">
+        <a href="index.php">Home</a>
+        <a href="index.php?page=requests">Requests</a>
+        <a href="index.php?page=contact">Contact</a>
+        <a href="index.php?page=dmca">DMCA</a>
+    </nav>
+</header>
 
-    <section class="player-card" id="watch" aria-label="Leitor de filmes">
-      <div class="player-head">
-        <h2>Leitor</h2>
-        <span class="tag" id="player-tag">ESCOLHE UM FILME</span>
-      </div>
+<main>';
+}
 
-      <div class="picker" id="picker" role="group" aria-label="Filmes em destaque"></div>
+function footerHtml(): void {
+    echo '</main>
+<footer>
+    © ' . date('Y') . ' NightScreen · Stream responsibly
+    <br>
+    <a href="index.php?page=dmca">Copyright information</a>
+</footer>
+</body>
+</html>';
+}
 
-      <div class="frame-wrap">
-        <iframe
-          id="player"
-          title="Leitor de vídeo"
-          allow="fullscreen; picture-in-picture; encrypted-media"
-          allowfullscreen
-          sandbox="allow-scripts allow-same-origin allow-presentation"
-          referrerpolicy="strict-origin-when-cross-origin">
-        </iframe>
-        <div class="no-video show" id="no-video"><div id="no-video-inner">Escolhe um póster abaixo para começar.</div></div>
-      </div>
+/* =========================================
+   C# UPLOADER API
+========================================= */
 
-      <div class="details">
-        <div>
-          <strong>A reproduzir: <span id="now-title">—</span></strong>
-          <p id="now-desc"></p>
-        </div>
-        <span class="tag">PLAYER 16:9</span>
-      </div>
-    </section>
+if ($_SERVER['REQUEST_METHOD'] === 'POST'
+    && ($_GET['api'] ?? '') === 'upload') {
 
-    <section class="browse" id="browse" aria-label="Explorar filmes">
-      <h2>Explorar</h2>
+    header('Content-Type: application/json');
 
-      <form class="search" id="search-form" role="search">
-        <input type="search" id="q" placeholder="Pesquisar filme (em inglês funciona melhor)…" aria-label="Pesquisar filme" autocomplete="off">
-        <button type="submit" class="primary">Pesquisar</button>
-      </form>
+    $token = getenv('MOVIEHUB_API_TOKEN') ?: '';
+    $provided = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
 
-      <div class="chips" id="chips" role="group" aria-label="Sugestões">
-        <button type="button" data-term="Nosferatu" aria-pressed="true">Nosferatu</button>
-        <button type="button" data-term="Metropolis" aria-pressed="false">Metropolis</button>
-        <button type="button" data-term="Chaplin" aria-pressed="false">Chaplin</button>
-        <button type="button" data-term="Dracula" aria-pressed="false">Dracula</button>
-        <button type="button" data-term="Batman" aria-pressed="false">Batman</button>
-        <button type="button" data-term="Matrix" aria-pressed="false">Matrix</button>
-        <button type="button" data-term="Alien" aria-pressed="false">Alien</button>
-      </div>
-
-      <div class="status" id="status" role="status" aria-live="polite"></div>
-      <div class="grid" id="grid"></div>
-      <button type="button" class="more" id="more">Carregar mais</button>
-    </section>
-
-    <section class="notice" id="about">
-      <strong>Sobre este site</strong><br>
-      Este site não aloja ficheiros de filmes. A informação vem da OMDb. O filme completo só toca quando existe num URL que tu configuraste (<code>AUTHORIZED</code>) ou na coleção de domínio público do Internet Archive; nos restantes casos mostra a informação e o trailer. Alguns itens do Archive podem ter o estatuto de direitos mal classificado; os titulares podem pedir a remoção ao Internet Archive.
-    </section>
-  </main>
-
-  <footer>
-    <p>© 2026 NightScreen · Transmite com responsabilidade</p>
-    <p>Dados de <a href="https://www.omdbapi.com" target="_blank" rel="noopener">OMDb API</a> · Filmes em domínio público do <a href="https://archive.org" target="_blank" rel="noopener">Internet Archive</a>.</p>
-  </footer>
-
-  <script>
-    // ---------- Configuração ----------
-    const API_KEY = "7262580c"; // idealmente gera uma nova em omdbapi.com/apikey.aspx
-
-    // 1) URLs que TU escolhes (só para filmes que tenhas autorização para transmitir).
-    //    Chave = IMDb ID (tt...), valor = URL de embed. Tem prioridade sobre o Archive.
-    const AUTHORIZED = {
-      // tt0063350: "https://archive.org/embed/night_of_the_living_dead",
-      // tt1254207: "https://www.youtube-nocookie.com/embed/ID_DO_VIDEO"
-    };
-
-    // 2) Procurar automaticamente no Internet Archive (domínio público).
-    const USE_ARCHIVE = true;
-
-    // 3) Destaques (botões por cima do leitor).
-    //    "omdb" = título + ano para ir buscar a informação. "url" = embed (opcional).
-    const featured = [
-      {
-        label: "Project Hail Mary",
-        omdb: { t: "Project Hail Mary", y: "2026" }
-      },
-      {
-        label: "Tears of Steel",
-        desc: "Curta de ficção científica aberta da Blender Foundation (Creative Commons).",
-        url: "https://www.youtube-nocookie.com/embed/R6MlUcmOul8"
-      }
-    ];
-
-    // ---------- Elementos ----------
-    const player = document.getElementById("player");
-    const picker = document.getElementById("picker");
-    const nowTitle = document.getElementById("now-title");
-    const nowDesc = document.getElementById("now-desc");
-    const playerTag = document.getElementById("player-tag");
-    const noVideo = document.getElementById("no-video");
-    const noVideoInner = document.getElementById("no-video-inner");
-    const grid = document.getElementById("grid");
-    const statusEl = document.getElementById("status");
-    const chips = document.getElementById("chips");
-    const form = document.getElementById("search-form");
-    const q = document.getElementById("q");
-    const moreBtn = document.getElementById("more");
-
-    // ---------- Utilitários ----------
-    const first = v => Array.isArray(v) ? v[0] : v;
-    const norm = s => String(s || "").toLowerCase()
-      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-      .replace(/\(\d{4}\)/g, "").replace(/[^a-z0-9]/g, "");
-    const yearOf = s => { const m = String(s || "").match(/\d{4}/); return m ? parseInt(m[0], 10) : null; };
-
-    let token = 0; // evita que respostas antigas sobreponham a escolha atual
-
-    // ---------- Leitor ----------
-    function showVideo(url, title, desc, tag, extraLink) {
-      nowTitle.textContent = title;
-      nowDesc.textContent = desc || "";
-      if (extraLink) {
-        const a = document.createElement("a");
-        a.href = extraLink.href;
-        a.target = "_blank";
-        a.rel = "noopener";
-        a.textContent = extraLink.text;
-        nowDesc.append(" ", a);
-      }
-      playerTag.textContent = tag;
-      noVideo.classList.remove("show");
-      player.style.display = "";
-      player.src = url;
-      player.title = title;
+    if (!$token || !hash_equals('Bearer ' . $token, $provided)) {
+        http_response_code(401);
+        exit(json_encode(['error' => 'Unauthorized']));
     }
 
-    function showNoVideo(title, desc, tag) {
-      nowTitle.textContent = title;
-      nowDesc.textContent = desc || "";
-      playerTag.textContent = tag;
-      player.removeAttribute("src");
-      player.style.display = "none";
+    $data = json_decode(file_get_contents('php://input'), true);
 
-      noVideoInner.innerHTML = "";
-      const msg = document.createElement("div");
-      msg.textContent = "Não há filme completo disponível para este título.";
-      const link = document.createElement("a");
-      link.href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(title + " trailer oficial");
-      link.target = "_blank";
-      link.rel = "noopener";
-      link.textContent = "Ver o trailer oficial no YouTube";
-      noVideoInner.append(msg, link);
-      noVideo.classList.add("show");
+    if (!is_array($data)
+        || empty($data['title'])
+        || empty($data['rights_confirmed'])
+        || !is_string($data['video_url'] ?? null)) {
+
+        http_response_code(400);
+        exit(json_encode(['error' => 'Invalid movie information']));
     }
 
-    function showLoading(title) {
-      nowTitle.textContent = title;
-      nowDesc.textContent = "A carregar…";
-      playerTag.textContent = "A CARREGAR";
+    foreach (['video_url', 'embed_url', 'poster', 'download_url'] as $field) {
+        $url = $data[$field] ?? '';
+
+        if (!is_string($url) || !validUrl($url)) {
+            http_response_code(400);
+            exit(json_encode(['error' => 'Invalid HTTPS URL: ' . $field]));
+        }
     }
 
-    // ---------- OMDb ----------
-    async function omdb(params) {
-      const qs = new URLSearchParams({ apikey: API_KEY, ...params });
-      const res = await fetch("https://www.omdbapi.com/?" + qs);
-      if (!res.ok) throw new Error("OMDb " + res.status);
-      return res.json();
+    $stmt = $db->prepare("
+        INSERT INTO movies
+        (title, description, poster, video_url, embed_url, download_url, year)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    ");
+
+    $stmt->execute([
+        trim($data['title']),
+        $data['description'] ?? '',
+        $data['poster'] ?? '',
+        $data['video_url'],
+        $data['embed_url'] ?? '',
+        $data['download_url'] ?? '',
+        isset($data['year']) ? (int)$data['year'] : null
+    ]);
+
+    echo json_encode([
+        'success' => true,
+        'movie_id' => $db->lastInsertId()
+    ]);
+
+    exit;
+}
+
+/* =========================================
+   FORM HANDLING
+========================================= */
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST'
+    && isset($_POST['type'])) {
+
+    $type = $_POST['type'];
+
+    if (!in_array($type, ['contact','requests','dmca'], true)) {
+        http_response_code(400);
+        exit('Invalid form type');
     }
 
-    async function getDetails(params) {
-      const d = await omdb({ ...params, plot: "short" });
-      if (d.Response === "False") throw new Error(d.Error || "OMDb");
-      const extra = [d.Year, d.Genre, d.imdbRating && d.imdbRating !== "N/A" ? "IMDb " + d.imdbRating : null]
-        .filter(x => x && x !== "N/A").join(" · ");
-      const plot = d.Plot && d.Plot !== "N/A" ? d.Plot : "Sem sinopse.";
-      return { title: d.Title, year: d.Year, imdbID: d.imdbID, desc: extra ? extra + " — " + plot : plot };
+    if (!hash_equals($_SESSION['csrf'] ?? '', $_POST['csrf'] ?? '')) {
+        http_response_code(403);
+        exit('Invalid form token. Please reload the page.');
     }
 
-    // ---------- Internet Archive (domínio público) ----------
-    async function findOnArchive(title, year) {
-      const safe = String(title).replace(/["\\]/g, " ").trim();
-      if (!safe) return null;
+    $name = trim($_POST['name'] ?? '');
+    $email = trim($_POST['email'] ?? '');
+    $message = trim($_POST['message'] ?? '');
 
-      const params = new URLSearchParams();
-      params.set("q", `title:("${safe}") AND collection:(feature_films) AND mediatype:(movies)`);
-      ["identifier", "title", "year"].forEach(f => params.append("fl[]", f));
-      params.append("sort[]", "downloads desc");
-      params.set("rows", "10");
-      params.set("output", "json");
-
-      const res = await fetch("https://archive.org/advancedsearch.php?" + params);
-      if (!res.ok) throw new Error("Archive " + res.status);
-      const data = await res.json();
-      const docs = (data.response && data.response.docs) || [];
-
-      const y = yearOf(year);
-      const wanted = norm(title);
-      const hit = docs.find(d => {
-        if (norm(first(d.title)) !== wanted) return false;
-        const dy = yearOf(first(d.year));
-        return !y || !dy || Math.abs(dy - y) <= 1;
-      });
-      return hit ? hit.identifier : null;
+    if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)
+        || $message === '' || strlen($message) > 10000) {
+        header('Location: index.php?page=' . $type . '&error=1');
+        exit;
     }
 
-    // Decide o que tocar para um filme (por esta ordem)
-    async function resolveAndShow(title, imdbID, year, desc, my) {
-      // 1) URL autorizado por ti
-      if (imdbID && AUTHORIZED[imdbID]) {
-        showVideo(AUTHORIZED[imdbID], title, desc, "FILME COMPLETO");
-        return;
-      }
-      // 2) Domínio público no Internet Archive
-      if (USE_ARCHIVE) {
-        try {
-          const id = await findOnArchive(title, year);
-          if (my !== token) return;
-          if (id) {
-            showVideo(
-              "https://archive.org/embed/" + encodeURIComponent(id),
-              title, desc, "FILME COMPLETO · ARCHIVE",
-              { href: "https://archive.org/details/" + encodeURIComponent(id), text: "Ver no Internet Archive" }
-            );
-            return;
-          }
-        } catch (e) { /* segue para o passo 3 */ }
-      }
-      if (my !== token) return;
-      // 3) Só informação + trailer
-      showNoVideo(title, desc, "INFORMAÇÃO");
-    }
+    $stmt = $db->prepare("
+        INSERT INTO messages (type,name,email,message)
+        VALUES (?,?,?,?)
+    ");
 
-    // ---------- Destaques ----------
-    function selectFeatured(i) {
-      const my = ++token;
-      const m = featured[i];
-      picker.querySelectorAll("button").forEach((b, j) =>
-        b.setAttribute("aria-pressed", String(i === j))
-      );
-      showLoading(m.label);
+    $stmt->execute([$type,$name,$email,$message]);
 
-      (async () => {
-        let title = m.label, desc = m.desc || "", imdbID = null, year = null;
+    header('Location: index.php?page=' . $type . '&sent=1');
+    exit;
+}
 
-        if (m.omdb) {
-          try {
-            const info = await getDetails(m.omdb);
-            title = info.title; desc = info.desc; imdbID = info.imdbID; year = info.year;
-          } catch (e) {
-            desc = "Não foi possível carregar os detalhes (o filme pode ainda não estar na OMDb).";
-          }
-          if (my !== token) return;
+/* =========================================
+   PAGE ROUTING
+========================================= */
+
+$page = $_GET['page'] ?? 'home';
+
+$allowed = ['home','watch','contact','requests','dmca'];
+
+if (!in_array($page, $allowed, true)) {
+    $page = 'home';
+}
+
+headerHtml(ucfirst($page));
+
+/* =========================================
+   WATCH PAGE
+========================================= */
+
+if ($page === 'watch') {
+
+    $id = (int)($_GET['id'] ?? 0);
+
+    $stmt = $db->prepare("SELECT * FROM movies WHERE id = ?");
+    $stmt->execute([$id]);
+    $movie = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if ($movie) {
+
+        echo '<div class="eyebrow">Now playing</div>';
+        echo '<h1>' . e($movie['title']) . '</h1>';
+
+        echo '<section class="player-card">
+            <div class="player-head">
+                <h2>' . e($movie['title']) . '</h2>
+                <span class="tag">FEATURED PLAYER</span>
+            </div>
+
+            <div class="frame-wrap">';
+
+        if (!empty($movie['embed_url'])) {
+            echo '<iframe
+                src="' . e($movie['embed_url']) . '"
+                title="' . e($movie['title']) . '"
+                loading="lazy"
+                allowfullscreen
+                referrerpolicy="strict-origin-when-cross-origin">
+            </iframe>';
+        } else {
+            echo '<video controls playsinline preload="metadata">
+                <source src="' . e($movie['video_url']) . '">
+                Your browser does not support video playback.
+            </video>';
         }
 
-        if (m.url) showVideo(m.url, title, desc, "VÍDEO INCORPORADO");
-        else await resolveAndShow(title, imdbID, year, desc, my);
-      })();
+        echo '</div>
+            <div class="details">
+                <div>
+                    <strong>' . e($movie['title']) . '</strong>
+                    <p>' . e($movie['description']) . '</p>
+                    <p>Release year: ' . e($movie['year'] ?: 'Unknown') . '</p>
+                </div>';
+
+        if (!empty($movie['download_url'])) {
+            echo '<a class="button" href="' .
+                e($movie['download_url']) .
+                '" target="_blank" rel="noopener noreferrer">
+                Download
+                </a>';
+        }
+
+        echo '</div></section>';
+
+    } else {
+        echo '<div class="empty">Movie not found.</div>';
     }
 
-    featured.forEach((m, i) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.textContent = m.label;
-      b.setAttribute("aria-pressed", "false");
-      b.addEventListener("click", () => selectFeatured(i));
-      picker.appendChild(b);
-    });
+/* =========================================
+   CONTACT / REQUEST / DMCA
+========================================= */
 
-    // ---------- Filme da pesquisa ----------
-    async function playMovie(m) {
-      const my = ++token;
-      picker.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", "false"));
-      document.getElementById("watch").scrollIntoView({ behavior: "smooth", block: "start" });
-      showLoading(m.Title);
+} elseif (in_array($page, ['contact','requests','dmca'], true)) {
 
-      let desc, year = m.Year;
-      try {
-        const info = await getDetails({ i: m.imdbID });
-        desc = info.desc; year = info.year;
-      } catch (e) {
-        desc = "Não foi possível carregar os detalhes.";
-      }
-      if (my !== token) return;
+    $titles = [
+        'contact' => 'Contact Us',
+        'requests' => 'Request a Movie',
+        'dmca' => 'DMCA / Copyright Notice'
+    ];
 
-      await resolveAndShow(m.Title, m.imdbID, year, desc, my);
+    $descriptions = [
+        'contact' => 'Have a question? Send us a message.',
+        'requests' => 'Tell us which authorized movie you would like to see added.',
+        'dmca' => 'Submit a copyright or content removal notice.'
+    ];
+
+    echo '<div class="eyebrow">NightScreen</div>';
+    echo '<h1>' . $titles[$page] . '</h1>';
+    echo '<p class="intro">' . $descriptions[$page] . '</p>';
+
+    if (isset($_GET['sent'])) {
+        echo '<p class="success">Your message was submitted successfully.</p>';
     }
 
-    // ---------- Grelha ----------
-    let currentTerm = "";
-    let currentPage = 1;
-    let totalResults = 0;
-    let shown = 0;
+    if (isset($_GET['error'])) {
+        echo '<p class="error">Please check your information and try again.</p>';
+    }
 
-    function addCards(list) {
-      list.forEach(m => {
-        const card = document.createElement("button");
-        card.type = "button";
-        card
+    echo '<section class="player-card" style="padding:24px">
+        <form method="POST" action="index.php">
+            <input type="hidden" name="type" value="' . e($page) . '">
+            <input type="hidden" name="csrf" value="' . e(csrfToken()) . '">
+
+            <label for="name">Name</label>
+            <input id="name" name="name" maxlength="100" required>
+
+            <label for="email">Email</label>
+            <input id="email" type="email" name="email" maxlength="254" required>
+
+            <label for="message">Message</label>
+            <textarea id="message" name="message" maxlength="10000" required></textarea>
+
+            <button class="button" type="submit">Submit</button>
+        </form>
+    </section>';
+
+    if ($page === 'dmca') {
+        echo '<div class="notice">
+        Include the copyrighted work, the relevant page or media URL,
+        your contact details, and a statement explaining your authority
+        to submit the notice. This form is not a substitute for a complete
+        legally compliant copyright notice.
+        </div>';
+    }
+
+/* =========================================
+   HOME / MOVIE CATALOG
+========================================= */
+
+} else {
+
+    echo '<div class="eyebrow">Your movie lounge</div>';
+    echo '<h1>Press play.<br>Settle in.</h1>';
+
+    echo '<p class="intro">
+        Discover films and enjoy authorized streaming from your own
+        collection of movies.
+    </p>';
+
+    $search = trim($_GET['search'] ?? '');
+
+    if ($search !== '') {
+        $stmt = $db->prepare("
+            SELECT * FROM movies
+            WHERE title LIKE ?
+            ORDER BY id DESC
+        ");
+        $stmt->execute(['%' . $search . '%']);
+    } else {
+        $stmt = $db->query("SELECT * FROM movies ORDER BY id DESC");
+    }
+
+    echo '<form method="GET" class="search">
+        <input type="hidden" name="page" value="home">
+        <input name="search" placeholder="Search movies..."
+            value="' . e($search) . '">
+        <button class="button" type="submit">Search</button>
+    </form>';
+
+    echo '<h2>Explore Movies</h2>';
+    echo '<div class="movies">';
+
+    $found = false;
+
+    foreach ($stmt as $movie) {
+        $found = true;
+
+        echo '<article class="movie">';
+
+        if (!empty($movie['poster'])) {
+            echo '<img src="' . e($movie['poster']) . '"
+                alt="' . e($movie['title']) . '"
+                loading="lazy">';
+        } else {
+            echo '<div style="aspect-ratio:2/3;background:#202333;
+                display:grid;place-items:center;color:#a78bfa">
+                NIGHTSCREEN
+            </div>';
+        }
+
+        echo '<div class="movie-info">
+            <h3>' . e($movie['title']) . '</h3>
+            <p>' . e($movie['year'] ?: 'Release year unavailable') . '</p>
+            <a class="button" href="index.php?page=watch&id=' .
+            (int)$movie['id'] . '">Watch Now</a>
+        </div></article>';
+    }
+
+    echo '</div>';
+
+    if (!$found) {
+        echo '<div class="empty">No movies found. Check back soon!</div>';
+    }
+
+    echo '<section class="notice" id="about">
+        <strong>About NightScreen</strong><br>
+        NightScreen is a movie platform for authorized streaming content.
+        It does not host or provide unauthorized movie files.
+        Only add content you own, have permission to distribute,
+        or are legally permitted to share.
+    </section>';
+}
+
+footerHtml();
