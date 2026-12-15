@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090b12">
-  <meta name="description" content="NightScreen: o teu lounge de filmes com players incorporados autorizados.">
+  <meta name="description" content="NightScreen: o teu lounge de filmes.">
   <title>NightScreen — Movie Lounge</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>">
   <style>
@@ -36,6 +36,7 @@
     .no-video a { display:inline-block; margin-top:12px; color:#fff; background:var(--accent); text-decoration:none; padding:9px 18px; border-radius:99px; font-size:.9rem; }
     .details { padding:22px; display:grid; grid-template-columns:1fr auto; gap:18px; align-items:center; }
     .details p { color:var(--muted); margin:6px 0 0; }
+    .details a { color:#b9a4ff; }
     .browse { margin-top:44px; }
     .browse h2 { font-size:1.3rem; margin:0 0 14px; }
     .search { display:flex; gap:10px; margin-bottom:18px; flex-wrap:wrap; }
@@ -79,12 +80,12 @@
   <main>
     <div class="eyebrow">O teu lounge de filmes</div>
     <h1>Carrega em play.<br>Põe-te à vontade.</h1>
-    <p class="intro">Um sítio simples para descobrir filmes e ver conteúdo através de players incorporados autorizados. Escolhe um título e aproveita.</p>
+    <p class="intro">Pesquisa qualquer filme. Os clássicos em domínio público tocam completos; para os restantes tens a informação e o trailer oficial.</p>
 
     <section class="player-card" id="watch" aria-label="Leitor de filmes">
       <div class="player-head">
-        <h2>Leitor em destaque</h2>
-        <span class="tag" id="player-tag">VÍDEO INCORPORADO</span>
+        <h2>Leitor</h2>
+        <span class="tag" id="player-tag">ESCOLHE UM FILME</span>
       </div>
 
       <div class="picker" id="picker" role="group" aria-label="Filmes em destaque"></div>
@@ -93,13 +94,12 @@
         <iframe
           id="player"
           title="Leitor de vídeo"
-          loading="lazy"
           allow="fullscreen; picture-in-picture; encrypted-media"
           allowfullscreen
           sandbox="allow-scripts allow-same-origin allow-presentation"
           referrerpolicy="strict-origin-when-cross-origin">
         </iframe>
-        <div class="no-video" id="no-video"><div id="no-video-inner"></div></div>
+        <div class="no-video show" id="no-video"><div id="no-video-inner">Escolhe um póster abaixo para começar.</div></div>
       </div>
 
       <div class="details">
@@ -120,12 +120,13 @@
       </form>
 
       <div class="chips" id="chips" role="group" aria-label="Sugestões">
-        <button type="button" data-term="Batman" aria-pressed="true">Batman</button>
-        <button type="button" data-term="Star Wars" aria-pressed="false">Star Wars</button>
+        <button type="button" data-term="Nosferatu" aria-pressed="true">Nosferatu</button>
+        <button type="button" data-term="Metropolis" aria-pressed="false">Metropolis</button>
+        <button type="button" data-term="Chaplin" aria-pressed="false">Chaplin</button>
+        <button type="button" data-term="Dracula" aria-pressed="false">Dracula</button>
+        <button type="button" data-term="Batman" aria-pressed="false">Batman</button>
         <button type="button" data-term="Matrix" aria-pressed="false">Matrix</button>
         <button type="button" data-term="Alien" aria-pressed="false">Alien</button>
-        <button type="button" data-term="Toy Story" aria-pressed="false">Toy Story</button>
-        <button type="button" data-term="Harry Potter" aria-pressed="false">Harry Potter</button>
       </div>
 
       <div class="status" id="status" role="status" aria-live="polite"></div>
@@ -135,32 +136,35 @@
 
     <section class="notice" id="about">
       <strong>Sobre este site</strong><br>
-      O NightScreen é um modelo de front-end. Não aloja nem fornece ficheiros de filmes. O catálogo mostra apenas informação (póster, sinopse, ano). O filme completo só é reproduzido para títulos em que tenhas autorização para transmitir, e cumpre os termos do fornecedor.
+      Este site não aloja ficheiros de filmes. A informação vem da OMDb. O filme completo só toca quando existe num URL que tu configuraste (<code>AUTHORIZED</code>) ou na coleção de domínio público do Internet Archive; nos restantes casos mostra a informação e o trailer. Alguns itens do Archive podem ter o estatuto de direitos mal classificado; os titulares podem pedir a remoção ao Internet Archive.
     </section>
   </main>
 
   <footer>
     <p>© 2026 NightScreen · Transmite com responsabilidade</p>
-    <p>Dados de filmes fornecidos por <a href="https://www.omdbapi.com" target="_blank" rel="noopener">OMDb API</a>.</p>
+    <p>Dados de <a href="https://www.omdbapi.com" target="_blank" rel="noopener">OMDb API</a> · Filmes em domínio público do <a href="https://archive.org" target="_blank" rel="noopener">Internet Archive</a>.</p>
   </footer>
 
   <script>
     // ---------- Configuração ----------
     const API_KEY = "7262580c"; // idealmente gera uma nova em omdbapi.com/apikey.aspx
 
-    // Filmes com autorização para reprodução completa.
-    // Chave = IMDb ID (tt12042730), valor = https://cinesrc.st/embed/movie/tt12042730-project-hail-maryURL de embed autorizado.
+    // 1) URLs que TU escolhes (só para filmes que tenhas autorização para transmitir).
+    //    Chave = IMDb ID (tt...), valor = URL de embed. Tem prioridade sobre o Archive.
     const AUTHORIZED = {
-      // tt12042730: "https://cinesrc.st/embed/movie/tt12042730-project-hail-mary"
+      // tt0063350: "https://archive.org/embed/night_of_the_living_dead",
+      // tt1254207: "https://www.youtube-nocookie.com/embed/ID_DO_VIDEO"
     };
 
-    // Destaques. "omdb" = parâmetros de pesquisa na OMDb (título + ano).
-    // "url" = embed autorizado (opcional).
+    // 2) Procurar automaticamente no Internet Archive (domínio público).
+    const USE_ARCHIVE = true;
+
+    // 3) Destaques (botões por cima do leitor).
+    //    "omdb" = título + ano para ir buscar a informação. "url" = embed (opcional).
     const featured = [
       {
         label: "Project Hail Mary",
-        omdb: { t: "Project Hail Mary", y: "2026" },
-        "url": "https://cinesrc.st/embed/movie/687163-project-hail-mary"
+        omdb: { t: "Project Hail Mary", y: "2026" }
       },
       {
         label: "Tears of Steel",
@@ -184,10 +188,27 @@
     const q = document.getElementById("q");
     const moreBtn = document.getElementById("more");
 
+    // ---------- Utilitários ----------
+    const first = v => Array.isArray(v) ? v[0] : v;
+    const norm = s => String(s || "").toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/\(\d{4}\)/g, "").replace(/[^a-z0-9]/g, "");
+    const yearOf = s => { const m = String(s || "").match(/\d{4}/); return m ? parseInt(m[0], 10) : null; };
+
+    let token = 0; // evita que respostas antigas sobreponham a escolha atual
+
     // ---------- Leitor ----------
-    function showVideo(url, title, desc, tag) {
+    function showVideo(url, title, desc, tag, extraLink) {
       nowTitle.textContent = title;
       nowDesc.textContent = desc || "";
+      if (extraLink) {
+        const a = document.createElement("a");
+        a.href = extraLink.href;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = extraLink.text;
+        nowDesc.append(" ", a);
+      }
       playerTag.textContent = tag;
       noVideo.classList.remove("show");
       player.style.display = "";
@@ -204,14 +225,20 @@
 
       noVideoInner.innerHTML = "";
       const msg = document.createElement("div");
-      msg.textContent = "Não há vídeo autorizado para este título.";
+      msg.textContent = "Não há filme completo disponível para este título.";
       const link = document.createElement("a");
       link.href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(title + " trailer oficial");
       link.target = "_blank";
       link.rel = "noopener";
-      link.textContent = "Procurar o trailer no YouTube";
+      link.textContent = "Ver o trailer oficial no YouTube";
       noVideoInner.append(msg, link);
       noVideo.classList.add("show");
+    }
+
+    function showLoading(title) {
+      nowTitle.textContent = title;
+      nowDesc.textContent = "A carregar…";
+      playerTag.textContent = "A CARREGAR";
     }
 
     // ---------- OMDb ----------
@@ -222,45 +249,94 @@
       return res.json();
     }
 
-    // Aceita resposta por título (t), por ID (i)
     async function getDetails(params) {
       const d = await omdb({ ...params, plot: "short" });
       if (d.Response === "False") throw new Error(d.Error || "OMDb");
       const extra = [d.Year, d.Genre, d.imdbRating && d.imdbRating !== "N/A" ? "IMDb " + d.imdbRating : null]
         .filter(x => x && x !== "N/A").join(" · ");
       const plot = d.Plot && d.Plot !== "N/A" ? d.Plot : "Sem sinopse.";
-      return { title: d.Title, imdbID: d.imdbID, desc: extra ? extra + " — " + plot : plot };
+      return { title: d.Title, year: d.Year, imdbID: d.imdbID, desc: extra ? extra + " — " + plot : plot };
+    }
+
+    // ---------- Internet Archive (domínio público) ----------
+    async function findOnArchive(title, year) {
+      const safe = String(title).replace(/["\\]/g, " ").trim();
+      if (!safe) return null;
+
+      const params = new URLSearchParams();
+      params.set("q", `title:("${safe}") AND collection:(feature_films) AND mediatype:(movies)`);
+      ["identifier", "title", "year"].forEach(f => params.append("fl[]", f));
+      params.append("sort[]", "downloads desc");
+      params.set("rows", "10");
+      params.set("output", "json");
+
+      const res = await fetch("https://archive.org/advancedsearch.php?" + params);
+      if (!res.ok) throw new Error("Archive " + res.status);
+      const data = await res.json();
+      const docs = (data.response && data.response.docs) || [];
+
+      const y = yearOf(year);
+      const wanted = norm(title);
+      const hit = docs.find(d => {
+        if (norm(first(d.title)) !== wanted) return false;
+        const dy = yearOf(first(d.year));
+        return !y || !dy || Math.abs(dy - y) <= 1;
+      });
+      return hit ? hit.identifier : null;
+    }
+
+    // Decide o que tocar para um filme (por esta ordem)
+    async function resolveAndShow(title, imdbID, year, desc, my) {
+      // 1) URL autorizado por ti
+      if (imdbID && AUTHORIZED[imdbID]) {
+        showVideo(AUTHORIZED[imdbID], title, desc, "FILME COMPLETO");
+        return;
+      }
+      // 2) Domínio público no Internet Archive
+      if (USE_ARCHIVE) {
+        try {
+          const id = await findOnArchive(title, year);
+          if (my !== token) return;
+          if (id) {
+            showVideo(
+              "https://archive.org/embed/" + encodeURIComponent(id),
+              title, desc, "FILME COMPLETO · ARCHIVE",
+              { href: "https://archive.org/details/" + encodeURIComponent(id), text: "Ver no Internet Archive" }
+            );
+            return;
+          }
+        } catch (e) { /* segue para o passo 3 */ }
+      }
+      if (my !== token) return;
+      // 3) Só informação + trailer
+      showNoVideo(title, desc, "INFORMAÇÃO");
     }
 
     // ---------- Destaques ----------
-    let selectedIndex = -1;
-
-    async function selectFeatured(i) {
-      selectedIndex = i;
+    function selectFeatured(i) {
+      const my = ++token;
       const m = featured[i];
       picker.querySelectorAll("button").forEach((b, j) =>
         b.setAttribute("aria-pressed", String(i === j))
       );
+      showLoading(m.label);
 
-      let title = m.label, desc = m.desc || "A carregar…", url = m.url;
+      (async () => {
+        let title = m.label, desc = m.desc || "", imdbID = null, year = null;
 
-      if (m.omdb) {
-        nowTitle.textContent = title;
-        nowDesc.textContent = "A carregar…";
-        try {
-          const info = await getDetails(m.omdb);
-          if (selectedIndex !== i) return;
-          title = info.title;
-          desc = info.desc;
-          url = https://cinesrc.st/embed/movie/687163-project-hail-mary || AUTHORIZED[info.imdbID];
-        } catch (e) {
-          if (selectedIndex !== i) return;
-          desc = "Não foi possível carregar os detalhes (o filme pode ainda não estar na OMDb).";
+        if (m.omdb) {
+          try {
+            const info = await getDetails(m.omdb);
+            title = info.title; desc = info.desc; imdbID = info.imdbID; year = info.year;
+          } catch (e) {
+            desc = "Não foi possível carregar os detalhes (o filme pode ainda não estar na OMDb).";
+          }
+          if (my !== token) return;
         }
-      }
 
-      if (url) showVideo(url, title, desc, "VÍDEO INCORPORADO");
-      else showNoVideo(title, desc, "INFORMAÇÃO");
+        if (m.url) showVideo(m.url, title, desc, "VÍDEO INCORPORADO");
+        else await resolveAndShow(title, imdbID, year, desc, my);
+      })();
     }
 
     featured.forEach((m, i) => {
@@ -274,22 +350,21 @@
 
     // ---------- Filme da pesquisa ----------
     async function playMovie(m) {
-      selectedIndex = -1;
+      const my = ++token;
       picker.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", "false"));
       document.getElementById("watch").scrollIntoView({ behavior: "smooth", block: "start" });
+      showLoading(m.Title);
 
-      nowTitle.textContent = m.Title;
-      nowDesc.textContent = "A carregar…";
-
-      let desc;
+      let desc, year = m.Year;
       try {
-        desc = (await getDetails({ i: m.imdbID })).desc;
+        const info = await getDetails({ i: m.imdbID });
+        desc = info.desc; year = info.year;
       } catch (e) {
         desc = "Não foi possível carregar os detalhes.";
       }
+      if (my !== token) return;
 
-      if (AUTHORIZED[m.imdbID]) showVideo(AUTHORIZED[m.imdbID], m.Title, desc, "FILME COMPLETO");
-      else showNoVideo(m.Title, desc, "INFORMAÇÃO");
+      await resolveAndShow(m.Title, m.imdbID, year, desc, my);
     }
 
     // ---------- Grelha ----------
@@ -302,81 +377,4 @@
       list.forEach(m => {
         const card = document.createElement("button");
         card.type = "button";
-        card.className = "card";
-
-        if (m.Poster && m.Poster !== "N/A") {
-          const img = document.createElement("img");
-          img.src = m.Poster;
-          img.alt = "";
-          img.loading = "lazy";
-          img.referrerPolicy = "no-referrer";
-          card.appendChild(img);
-        } else {
-          const ph = document.createElement("div");
-          ph.className = "ph";
-          ph.textContent = "Sem póster";
-          card.appendChild(ph);
-        }
-
-        const label = document.createElement("span");
-        label.textContent = m.Year ? `${m.Title} (${m.Year})` : m.Title;
-        card.appendChild(label);
-
-        card.addEventListener("click", () => playMovie(m));
-        grid.appendChild(card);
-      });
-    }
-
-    async function search(term, page = 1) {
-      if (page === 1) {
-        grid.innerHTML = "";
-        shown = 0;
-        moreBtn.classList.remove("show");
-      }
-      statusEl.textContent = "A carregar…";
-      currentTerm = term;
-      currentPage = page;
-
-      try {
-        const data = await omdb({ s: term, type: "movie", page });
-        if (data.Response === "False") {
-          statusEl.textContent = data.Error === "Movie not found!"
-            ? "Nenhum filme encontrado."
-            : (data.Error || "Erro ao contactar o OMDb.");
-          return;
-        }
-        totalResults = parseInt(data.totalResults, 10) || 0;
-        addCards(data.Search);
-        shown += data.Search.length;
-        statusEl.textContent = "";
-        moreBtn.classList.toggle("show", shown < totalResults);
-      } catch (e) {
-        statusEl.textContent = "Erro ao contactar o OMDb. Tenta novamente.";
-      }
-    }
-
-    // ---------- Eventos ----------
-    chips.addEventListener("click", e => {
-      const b = e.target.closest("button[data-term]");
-      if (!b) return;
-      chips.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
-      q.value = "";
-      search(b.dataset.term);
-    });
-
-    form.addEventListener("submit", e => {
-      e.preventDefault();
-      const term = q.value.trim();
-      if (!term) return;
-      chips.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", "false"));
-      search(term);
-    });
-
-    moreBtn.addEventListener("click", () => search(currentTerm, currentPage + 1));
-
-    // ---------- Arranque ----------
-    selectFeatured(0);
-    search("Batman");
-  </script>
-</body>
-</html>
+        card
