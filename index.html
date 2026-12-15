@@ -5,11 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090b12">
   <meta name="description" content="NightScreen: o teu lounge de filmes com players incorporados autorizados.">
-  <meta property="og:title" content="NightScreen — Movie Lounge">
-  <meta property="og:description" content="Escolhe um filme e carrega em play.">
-  <meta property="og:type" content="website">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>">
   <title>NightScreen — Movie Lounge</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>">
   <style>
     :root { color-scheme: dark; --bg:#090b12; --panel:#141824; --muted:#a8afc0; --accent:#8b5cf6; }
     * { box-sizing:border-box; }
@@ -39,7 +36,6 @@
     .no-video a { display:inline-block; margin-top:12px; color:#fff; background:var(--accent); text-decoration:none; padding:9px 18px; border-radius:99px; font-size:.9rem; }
     .details { padding:22px; display:grid; grid-template-columns:1fr auto; gap:18px; align-items:center; }
     .details p { color:var(--muted); margin:6px 0 0; }
-
     .browse { margin-top:44px; }
     .browse h2 { font-size:1.3rem; margin:0 0 14px; }
     .search { display:flex; gap:10px; margin-bottom:18px; flex-wrap:wrap; }
@@ -58,7 +54,6 @@
     .status { color:var(--muted); padding:12px 0; }
     .more { display:none; margin:22px auto 0; }
     .more.show { display:block; }
-
     .notice { margin-top:22px; padding:16px 18px; border-radius:12px; background:#ffffff08; border:1px solid #ffffff14; color:var(--muted); font-size:.9rem; }
     footer { border-top:1px solid #ffffff15; padding:24px; text-align:center; color:#858da1; font-size:.85rem; }
     footer p { margin:4px 0; }
@@ -140,7 +135,7 @@
 
     <section class="notice" id="about">
       <strong>Sobre este site</strong><br>
-      O NightScreen é um modelo de front-end. Não aloja nem fornece ficheiros de filmes. O catálogo mostra apenas informação (póster, sinopse, ano). O filme completo só é reproduzido para títulos em que tu tenhas autorização para transmitir, e cumpre os termos do fornecedor.
+      O NightScreen é um modelo de front-end. Não aloja nem fornece ficheiros de filmes. O catálogo mostra apenas informação (póster, sinopse, ano). O filme completo só é reproduzido para títulos em que tenhas autorização para transmitir, e cumpre os termos do fornecedor.
     </section>
   </main>
 
@@ -151,23 +146,24 @@
 
   <script>
     // ---------- Configuração ----------
-    // Chave gratuita: omdbapi.com/apikey.aspx (chega um email para ativar)
-    const API_KEY = "7262580c";
+    const API_KEY = "7262580c"; // idealmente gera uma nova em omdbapi.com/apikey.aspx
 
-    // Conteúdo em que tens autorização para o filme completo.
-    // Chave = ID do IMDb (começa por "tt"), valor = URL de embed autorizado.
-    // Ex.: const AUTHORIZED = { tt1254207: "https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ" };
-    const AUTHORIZED = {};
+    // Filmes com autorização para reprodução completa.
+    // Chave = IMDb ID (tt...), valor = URL de embed autorizado.
+    const AUTHORIZED = {
+      // tt1254207: "https://www.youtube-nocookie.com/embed/ID_DO_VIDEO"
+    };
 
-    // Destaques fixos (botões por cima do leitor).
+    // Destaques. "omdb" = parâmetros de pesquisa na OMDb (título + ano).
+    // "url" = embed autorizado (opcional).
     const featured = [
       {
-        title: "hail mary",
-        desc: "Curta de animação aberta da Blender Foundation (Creative Commons).",
-        url: "https://cinesrc.st/embed/movie/687163-project-hail-mary"
+        label: "Project Hail Mary",
+        omdb: { t: "Project Hail Mary", y: "2026" }
+        // sem "url": mostra informação + link para o trailer oficial
       },
       {
-        title: "Tears of Steel",
+        label: "Tears of Steel",
         desc: "Curta de ficção científica aberta da Blender Foundation (Creative Commons).",
         url: "https://www.youtube-nocookie.com/embed/R6MlUcmOul8"
       }
@@ -210,30 +206,13 @@
       const msg = document.createElement("div");
       msg.textContent = "Não há vídeo autorizado para este título.";
       const link = document.createElement("a");
-      link.href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(title + " trailer");
+      link.href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(title + " trailer oficial");
       link.target = "_blank";
       link.rel = "noopener";
       link.textContent = "Procurar o trailer no YouTube";
       noVideoInner.append(msg, link);
       noVideo.classList.add("show");
     }
-
-    function selectFeatured(i) {
-      const m = featured[i];
-      showVideo(m.url, m.title, m.desc, "VÍDEO INCORPORADO");
-      picker.querySelectorAll("button").forEach((b, j) =>
-        b.setAttribute("aria-pressed", String(i === j))
-      );
-    }
-
-    featured.forEach((m, i) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.textContent = m.title;
-      b.setAttribute("aria-pressed", "false");
-      b.addEventListener("click", () => selectFeatured(i));
-      picker.appendChild(b);
-    });
 
     // ---------- OMDb ----------
     async function omdb(params) {
@@ -243,29 +222,74 @@
       return res.json();
     }
 
+    // Aceita resposta por título (t), por ID (i)
+    async function getDetails(params) {
+      const d = await omdb({ ...params, plot: "short" });
+      if (d.Response === "False") throw new Error(d.Error || "OMDb");
+      const extra = [d.Year, d.Genre, d.imdbRating && d.imdbRating !== "N/A" ? "IMDb " + d.imdbRating : null]
+        .filter(x => x && x !== "N/A").join(" · ");
+      const plot = d.Plot && d.Plot !== "N/A" ? d.Plot : "Sem sinopse.";
+      return { title: d.Title, imdbID: d.imdbID, desc: extra ? extra + " — " + plot : plot };
+    }
+
+    // ---------- Destaques ----------
+    let selectedIndex = -1;
+
+    async function selectFeatured(i) {
+      selectedIndex = i;
+      const m = featured[i];
+      picker.querySelectorAll("button").forEach((b, j) =>
+        b.setAttribute("aria-pressed", String(i === j))
+      );
+
+      let title = m.label, desc = m.desc || "A carregar…", url = m.url;
+
+      if (m.omdb) {
+        nowTitle.textContent = title;
+        nowDesc.textContent = "A carregar…";
+        try {
+          const info = await getDetails(m.omdb);
+          if (selectedIndex !== i) return;
+          title = info.title;
+          desc = info.desc;
+          url = url || AUTHORIZED[info.imdbID];
+        } catch (e) {
+          if (selectedIndex !== i) return;
+          desc = "Não foi possível carregar os detalhes (o filme pode ainda não estar na OMDb).";
+        }
+      }
+
+      if (url) showVideo(url, title, desc, "VÍDEO INCORPORADO");
+      else showNoVideo(title, desc, "INFORMAÇÃO");
+    }
+
+    featured.forEach((m, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = m.label;
+      b.setAttribute("aria-pressed", "false");
+      b.addEventListener("click", () => selectFeatured(i));
+      picker.appendChild(b);
+    });
+
+    // ---------- Filme da pesquisa ----------
     async function playMovie(m) {
+      selectedIndex = -1;
       picker.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", "false"));
       document.getElementById("watch").scrollIntoView({ behavior: "smooth", block: "start" });
 
-      let desc = "A carregar…";
       nowTitle.textContent = m.Title;
-      nowDesc.textContent = desc;
+      nowDesc.textContent = "A carregar…";
 
+      let desc;
       try {
-        const d = await omdb({ i: m.imdbID, plot: "short" });
-        const extra = [d.Year, d.Genre, d.imdbRating && d.imdbRating !== "N/A" ? "IMDb " + d.imdbRating : null]
-          .filter(x => x && x !== "N/A").join(" · ");
-        const plot = d.Plot && d.Plot !== "N/A" ? d.Plot : "Sem sinopse.";
-        desc = extra ? extra + " — " + plot : plot;
+        desc = (await getDetails({ i: m.imdbID })).desc;
       } catch (e) {
         desc = "Não foi possível carregar os detalhes.";
       }
 
-      if (AUTHORIZED[m.imdbID]) {
-        showVideo(AUTHORIZED[m.imdbID], m.Title, desc, "FILME COMPLETO");
-      } else {
-        showNoVideo(m.Title, desc, "INFORMAÇÃO");
-      }
+      if (AUTHORIZED[m.imdbID]) showVideo(AUTHORIZED[m.imdbID], m.Title, desc, "FILME COMPLETO");
+      else showNoVideo(m.Title, desc, "INFORMAÇÃO");
     }
 
     // ---------- Grelha ----------
@@ -312,11 +336,6 @@
       statusEl.textContent = "A carregar…";
       currentTerm = term;
       currentPage = page;
-
-      if (API_KEY === "A_TUA_CHAVE") {
-        statusEl.textContent = "Falta a chave da API do OMDb (variável API_KEY no script).";
-        return;
-      }
 
       try {
         const data = await omdb({ s: term, type: "movie", page });
